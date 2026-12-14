@@ -112,11 +112,11 @@ export default defineConfig({
     localChartProxy(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg'],
+      includeAssets: ['favicon-32.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'],
       manifest: {
         name: 'Ma Bourse — CAC 40 & Nasdaq',
         short_name: 'Ma Bourse',
-        description: 'Suivi rapide des 40 actions du CAC 40 et du Nasdaq en 30m, 4h et 1J',
+        description: 'Suivi rapide des 40 actions du CAC 40 et du Nasdaq en 30m, 4h, 1J et 1M',
         theme_color: '#0b1120',
         background_color: '#0b1120',
         display: 'standalone',
@@ -124,9 +124,15 @@ export default defineConfig({
         start_url: '/',
         icons: [
           {
-            src: 'icon.svg',
-            sizes: 'any',
-            type: 'image/svg+xml',
+            src: 'icon-192.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'any maskable',
+          },
+          {
+            src: 'icon-512.png',
+            sizes: '512x512',
+            type: 'image/png',
             purpose: 'any maskable',
           },
         ],
