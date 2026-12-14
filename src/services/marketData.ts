@@ -20,6 +20,18 @@ export interface ChartResult {
   updatedAt: number;
 }
 
+export interface RecentVariations {
+  d1: number | null;
+  d5: number | null;
+  m1: number | null;
+  m6: number | null;
+}
+
+export interface QuoteSummary {
+  price: number;
+  changePercent: number;
+}
+
 export const TIMEFRAME_CONFIG: Record<
   Timeframe,
   { label: string; shortLabel: string; interval: string; range: string; stepSec: number }
@@ -32,6 +44,12 @@ export const TIMEFRAME_CONFIG: Record<
 function cacheKey(symbol: string, timeframe: Timeframe) {
   return `pwa-chart-${symbol}-${timeframe}`;
 }
+
+function variationsCacheKey(symbol: string) {
+  return `pwa-vars-${symbol}`;
+}
+
+const QUOTES_CACHE_KEY = 'pwa-quotes-v1';
 
 function aggregateCandles(candles: Candle[], groupSize: number): Candle[] {
   if (groupSize <= 1) return candles;
@@ -55,7 +73,6 @@ function generateDemoCandles(stock: StockItem, timeframe: Timeframe): ChartResul
   const { stepSec } = TIMEFRAME_CONFIG[timeframe];
   const count = 48;
   const now = Math.floor(Date.now() / 1000);
-  // Deterministic seed from symbol + timeframe so the chart looks stable
   let seed = 0;
   for (const ch of stock.symbol + timeframe) {
     seed = (seed * 31 + ch.charCodeAt(0)) % 2147483647;
@@ -99,6 +116,11 @@ function generateDemoCandles(stock: StockItem, timeframe: Timeframe): ChartResul
   };
 }
 
+function pctChange(from: number | undefined, to: number | undefined): number | null {
+  if (typeof from !== 'number' || typeof to !== 'number' || from === 0) return null;
+  return ((to - from) / from) * 100;
+}
+
 export async function fetchStockChart(stock: StockItem, timeframe: Timeframe): Promise<ChartResult> {
   const cfg = TIMEFRAME_CONFIG[timeframe];
 
@@ -131,7 +153,6 @@ export async function fetchStockChart(stock: StockItem, timeframe: Timeframe): P
 
     if (rawCandles.length === 0) throw new Error('Aucune bougie disponible');
 
-    // Yahoo Finance doesn't have a native 4h interval; aggregate 60m into 4h buckets
     const candles =
       timeframe === '4h' ? aggregateCandles(rawCandles, 4).slice(-60) : rawCandles.slice(-60);
 
@@ -157,7 +178,6 @@ export async function fetchStockChart(stock: StockItem, timeframe: Timeframe): P
 
     return output;
   } catch {
-    // Fallback 1: cached real data if available
     try {
       const cached = localStorage.getItem(cacheKey(stock.symbol, timeframe));
       if (cached) {
@@ -168,7 +188,86 @@ export async function fetchStockChart(stock: StockItem, timeframe: Timeframe): P
       // Ignore cache read errors
     }
 
-    // Fallback 2: simulated offline data
     return generateDemoCandles(stock, timeframe);
   }
+}
+
+export async function fetchRecentVariations(stock: StockItem): Promise<RecentVariations> {
+  try {
+    const res = await fetch(
+      `/api/chart?symbol=${encodeURIComponent(stock.symbol)}&interval=1d&range=6mo`
+    );
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    const result = json?.chart?.result?.[0];
+    const rawCloses: Array<number | null> = result?.indicators?.quote?.[0]?.close ?? [];
+    const closes = rawCloses.filter((v): v is number => typeof v === 'number');
+    if (closes.length < 2) throw new Error('Pas assez de points');
+
+    const last = result?.meta?.regularMarketPrice ?? closes[closes.length - 1];
+    const len = closes.length;
+    const vars: RecentVariations = {
+      d1: pctChange(closes[len - 2], last),
+      d5: pctChange(closes[Math.max(0, len - 6)], last),
+      m1: pctChange(closes[Math.max(0, len - 22)], last),
+      m6: pctChange(closes[0], last),
+    };
+
+    try {
+      localStorage.setItem(variationsCacheKey(stock.symbol), JSON.stringify(vars));
+    } catch {
+      // Ignore storage quota errors
+    }
+
+    return vars;
+  } catch {
+    try {
+      const cached = localStorage.getItem(variationsCacheKey(stock.symbol));
+      if (cached) return JSON.parse(cached) as RecentVariations;
+    } catch {
+      // Ignore cache read errors
+    }
+    return { d1: null, d5: null, m1: null, m6: null };
+  }
+}
+
+export function loadCachedQuotes(): Record<string, QuoteSummary> {
+  try {
+    const saved = localStorage.getItem(QUOTES_CACHE_KEY);
+    if (saved) return JSON.parse(saved) as Record<string, QuoteSummary>;
+  } catch {
+    // Ignore cache read errors
+  }
+  return {};
+}
+
+export async function fetchBatchQuotes(
+  symbols: string[],
+  onChunk?: (quotes: Record<string, QuoteSummary>) => void
+): Promise<Record<string, QuoteSummary>> {
+  const merged: Record<string, QuoteSummary> = { ...loadCachedQuotes() };
+  const chunkSize = 10;
+
+  for (let i = 0; i < symbols.length; i += chunkSize) {
+    const batch = symbols.slice(i, i + chunkSize);
+    try {
+      const res = await fetch(`/api/quotes?symbols=${encodeURIComponent(batch.join(','))}`);
+      if (!res.ok) continue;
+      const json = (await res.json()) as { quotes?: Record<string, QuoteSummary> };
+      if (json.quotes) {
+        Object.assign(merged, json.quotes);
+        onChunk?.({ ...merged });
+      }
+    } catch {
+      // Ignore individual batch failures
+    }
+  }
+
+  try {
+    localStorage.setItem(QUOTES_CACHE_KEY, JSON.stringify(merged));
+  } catch {
+    // Ignore storage quota errors
+  }
+
+  return merged;
 }

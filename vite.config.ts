@@ -3,6 +3,11 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import type { Plugin } from 'vite';
 
+const YAHOO_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (compatible; MaBourse/1.0)',
+  Accept: 'application/json',
+};
+
 function localChartProxy(): Plugin {
   return {
     name: 'local-chart-proxy',
@@ -26,13 +31,7 @@ function localChartProxy(): Plugin {
             symbol
           )}?interval=${encodeURIComponent(interval)}&range=${encodeURIComponent(range)}`;
 
-          const upstream = await fetch(target, {
-            headers: {
-              'User-Agent': 'Mozilla/5.0 (compatible; MaBourse/1.0)',
-              Accept: 'application/json',
-            },
-          });
-
+          const upstream = await fetch(target, { headers: YAHOO_HEADERS });
           const text = await upstream.text();
           res.statusCode = upstream.status;
           res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -41,6 +40,66 @@ function localChartProxy(): Plugin {
           res.statusCode = 502;
           res.setHeader('Content-Type', 'application/json');
           res.end(JSON.stringify({ error: 'Upstream unavailable' }));
+        }
+      });
+
+      server.middlewares.use('/api/quotes', async (req, res) => {
+        try {
+          const reqUrl = (req as { url?: string }).url || '';
+          const url = new URL(reqUrl, 'http://localhost');
+          const raw = url.searchParams.get('symbols') || '';
+          const symbols = raw
+            .split(',')
+            .map((s) => s.trim())
+            .filter((s) => /^[A-Z0-9.\-^]{1,16}$/i.test(s))
+            .slice(0, 20);
+
+          const quotes: Record<string, { price: number; changePercent: number }> = {};
+          await Promise.all(
+            symbols.map(async (symbol) => {
+              try {
+                const target = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(
+                  symbol
+                )}?interval=1d&range=5d`;
+                const upstream = await fetch(target, { headers: YAHOO_HEADERS });
+                if (!upstream.ok) return;
+                const json = (await upstream.json()) as {
+                  chart?: {
+                    result?: Array<{
+                      meta?: { regularMarketPrice?: number; chartPreviousClose?: number };
+                      indicators?: { quote?: Array<{ close?: Array<number | null> }> };
+                    }>;
+                  };
+                };
+                const r = json?.chart?.result?.[0];
+                if (!r) return;
+                const closes = (r.indicators?.quote?.[0]?.close ?? []).filter(
+                  (v): v is number => typeof v === 'number'
+                );
+                const price = r.meta?.regularMarketPrice ?? closes[closes.length - 1];
+                const prevClose =
+                  closes.length >= 2
+                    ? closes[closes.length - 2]
+                    : r.meta?.chartPreviousClose ?? price;
+                if (typeof price === 'number' && typeof prevClose === 'number' && prevClose !== 0) {
+                  quotes[symbol] = {
+                    price,
+                    changePercent: ((price - prevClose) / prevClose) * 100,
+                  };
+                }
+              } catch {
+                // Skip individual failed quote
+              }
+            })
+          );
+
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(JSON.stringify({ quotes }));
+        } catch {
+          res.statusCode = 502;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ quotes: {} }));
         }
       });
     },
