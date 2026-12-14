@@ -138,14 +138,26 @@ export default function App() {
       base = ALL_STOCKS.filter((s) => favorites.includes(s.symbol));
     }
 
-    if (!q) return base;
-    return base.filter(
-      (s) =>
-        s.name.toLowerCase().includes(q) ||
-        s.ticker.toLowerCase().includes(q) ||
-        s.sector.toLowerCase().includes(q)
-    );
-  }, [tab, query, favorites]);
+    const list = !q
+      ? [...base]
+      : base.filter(
+          (s) =>
+            s.name.toLowerCase().includes(q) ||
+            s.ticker.toLowerCase().includes(q) ||
+            s.sector.toLowerCase().includes(q)
+        );
+
+    return list.sort((a, b) => {
+      const pctA = quotes[a.symbol]?.changePercent;
+      const pctB = quotes[b.symbol]?.changePercent;
+      const hasA = typeof pctA === 'number';
+      const hasB = typeof pctB === 'number';
+      if (hasA && hasB) return pctA - pctB; // Plus forte baisse -> plus forte hausse
+      if (hasA) return -1;
+      if (hasB) return 1;
+      return a.name.localeCompare(b.name, 'fr');
+    });
+  }, [tab, query, favorites, quotes]);
 
   const toggleFavorite = (symbol: string) => {
     setFavorites((prev) =>
