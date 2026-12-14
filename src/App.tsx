@@ -254,10 +254,10 @@ export default function App() {
           )}
         </div>
 
-        {/* Quick timeframe buttons: 30m, 4h, 1J */}
+        {/* Quick timeframe buttons: 30m, 4h, 1J, 1M */}
         <div className="controls-row">
           <div className="tf-group" role="group" aria-label="Période du graphique">
-            {(['30m', '4h', '1d'] as Timeframe[]).map((tf) => (
+            {(['30m', '4h', '1d', '1mo'] as Timeframe[]).map((tf) => (
               <button
                 key={tf}
                 className={`tf-btn ${timeframe === tf ? 'active' : ''}`}

@@ -212,7 +212,7 @@ export default function AlertsPanel({ favorites, onClose }: AlertsPanelProps) {
 
           <div className="field-block">
             <span className="field-label">Anti-répétition (cooldown)</span>
-            <div className="tf-group">
+            <div className="tf-group three-col">
               {[1, 4, 24].map((h) => (
                 <button
                   key={h}

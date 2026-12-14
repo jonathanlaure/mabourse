@@ -221,10 +221,10 @@ body {
 
 .tf-group {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 6px;
   flex: 1;
-  min-width: 170px;
+  min-width: 190px;
 }
 
 .tf-btn {
@@ -572,6 +572,10 @@ body {
 
 .tf-group.two-col {
   grid-template-columns: repeat(2, 1fr);
+}
+
+.tf-group.three-col {
+  grid-template-columns: repeat(3, 1fr);
 }
 
 .preset-row {

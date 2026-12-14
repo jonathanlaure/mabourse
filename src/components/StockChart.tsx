@@ -11,6 +11,9 @@ interface StockChartProps {
 
 function formatTime(unixSec: number, timeframe: Timeframe): string {
   const date = new Date(unixSec * 1000);
+  if (timeframe === '1mo') {
+    return date.toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' });
+  }
   if (timeframe === '1d') {
     return date.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: '2-digit' });
   }

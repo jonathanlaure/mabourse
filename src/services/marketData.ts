@@ -1,6 +1,6 @@
 import { StockItem } from '../data/stocks';
 
-export type Timeframe = '30m' | '4h' | '1d';
+export type Timeframe = '30m' | '4h' | '1d' | '1mo';
 
 export interface Candle {
   time: number; // Unix timestamp in seconds
@@ -39,6 +39,7 @@ export const TIMEFRAME_CONFIG: Record<
   '30m': { label: '30 minutes', shortLabel: '30m', interval: '30m', range: '5d', stepSec: 1800 },
   '4h': { label: '4 heures', shortLabel: '4h', interval: '60m', range: '1mo', stepSec: 14400 },
   '1d': { label: '1 journée', shortLabel: '1J', interval: '1d', range: '6mo', stepSec: 86400 },
+  '1mo': { label: '1 mois', shortLabel: '1M', interval: '1mo', range: '5y', stepSec: 2592000 },
 };
 
 function cacheKey(symbol: string, timeframe: Timeframe) {
@@ -82,7 +83,14 @@ function generateDemoCandles(stock: StockItem, timeframe: Timeframe): ChartResul
     return (seed - 1) / 2147483646;
   };
 
-  const volatility = timeframe === '30m' ? 0.004 : timeframe === '4h' ? 0.009 : 0.016;
+  const volatility =
+    timeframe === '30m'
+      ? 0.004
+      : timeframe === '4h'
+      ? 0.009
+      : timeframe === '1d'
+      ? 0.016
+      : 0.045;
   let price = stock.refPrice * (0.97 + nextRand() * 0.06);
   const candles: Candle[] = [];
 

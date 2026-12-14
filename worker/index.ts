@@ -250,8 +250,8 @@ export default {
         });
       }
 
-      const allowedIntervals = new Set(['30m', '60m', '1d']);
-      const allowedRanges = new Set(['5d', '1mo', '6mo']);
+      const allowedIntervals = new Set(['30m', '60m', '1d', '1mo']);
+      const allowedRanges = new Set(['5d', '1mo', '6mo', '5y']);
       const safeInterval = allowedIntervals.has(interval) ? interval : '30m';
       const safeRange = allowedRanges.has(range) ? range : '5d';
 
