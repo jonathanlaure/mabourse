@@ -12,6 +12,7 @@ import {
   TIMEFRAME_CONFIG,
 } from './services/marketData';
 import StockChart from './components/StockChart';
+import AlertsPanel from './components/AlertsPanel';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -51,6 +52,7 @@ export default function App() {
   const [reloadTick, setReloadTick] = useState(0);
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [showAlerts, setShowAlerts] = useState(false);
 
   const selectedStock = useMemo(
     () => ALL_STOCKS.find((s) => s.symbol === selectedSymbol) ?? CAC40_STOCKS[0],
@@ -181,6 +183,12 @@ export default function App() {
           <p className="subtitle">CAC 40 (40) &amp; Nasdaq</p>
         </div>
         <div className="header-right">
+          <button
+            className={`mini-btn ${showAlerts ? 'active' : ''}`}
+            onClick={() => setShowAlerts((v) => !v)}
+          >
+            🔔 Alertes
+          </button>
           {installPrompt && (
             <button className="install-pill" onClick={handleInstall}>
               Installer
@@ -192,6 +200,10 @@ export default function App() {
           </span>
         </div>
       </header>
+
+      {showAlerts && (
+        <AlertsPanel favorites={favorites} onClose={() => setShowAlerts(false)} />
+      )}
 
       {/* Selected stock chart card */}
       <section className="card chart-card">
